@@ -48,6 +48,21 @@ describe("managing access", () => {
     expect((await post(lead, "disable-account", { accountId: "3", version: "1" })).status).toBe(403);
   });
 
+  it("lists only active theses in the team chooser while keeping archived team links usable", async () => {
+    db.sqlite.exec("INSERT INTO thesis_assignments VALUES (4,2,'supervisor')");
+    for (const user of [admin, lead]) {
+      const directory = await (await get(user)).text();
+      expect(directory).toContain("Base Student · #1");
+      expect(directory).not.toContain("Other archive");
+      const archived = await (await get(user, 4)).text();
+      expect(archived).toContain("Archived thesis");
+      expect(archived).not.toContain("Other archive · #4");
+    }
+    db.sqlite.exec("UPDATE students SET archived_at = '2026-12-01' WHERE id = 1");
+    expect(await (await get(lead)).text()).toContain("No active theses available to manage.");
+    expect(await (await get(lead, 4)).text()).toContain("Advisor to add");
+  });
+
   it("lets a supervisor add and remove their advisor role independently and retain it after transfer", async () => {
     const self = { studentId: "1", accountId: "2" };
     expect(await (await get(lead, 1)).text()).toContain("Lead (supervisor)");

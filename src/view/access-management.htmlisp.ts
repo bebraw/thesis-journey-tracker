@@ -191,7 +191,8 @@ function teamSection(
   advisors: { assigned: AccountChoice[]; available: AccountChoice[] },
 ): string {
   const heading = renderSectionHeader({ title: "Thesis teams" });
-  if (!theses.length) return renderCard(heading + text("No theses available to manage."), "space-y-3");
+  const activeTheses = theses.filter((entry) => !entry.archived_at);
+  if (!activeTheses.length && !thesis) return renderCard(heading + text("No active theses available to manage."), "space-y-3");
   const chooser = renderView(
     `<form method="get" action="/access" class="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
     <fragment &children="select"></fragment><fragment &children="open"></fragment></form>`,
@@ -200,18 +201,19 @@ function teamSection(
         renderSelectField({
           label: "Thesis",
           name: "studentId",
-          value: thesis ? String(thesis.id) : "",
+          value: thesis && !thesis.archived_at ? String(thesis.id) : "",
           attrs: { required: true },
           options: [
             { value: "", label: "Select a thesis" },
-            ...theses.map((entry) => ({ value: String(entry.id), label: thesisLabel(entry) })),
+            ...activeTheses.map((entry) => ({ value: String(entry.id), label: thesisLabel(entry) })),
           ],
         }),
       ),
       open: raw(renderButton({ label: "Open team", type: "submit", variant: "neutral" })),
     },
   );
-  const sections = [heading, chooser];
+  const sections = [heading];
+  if (activeTheses.length) sections.push(chooser);
   if (thesis) {
     sections.push(renderSectionHeader({ title: thesis.name, meta: thesis.archived_at ? "Archived thesis" : "", headingLevel: 3 }));
     sections.push(text(thesis.supervisor_name ? `Supervisor · ${thesis.supervisor_name}` : "Awaiting a supervisor."));
