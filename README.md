@@ -47,6 +47,7 @@ The project is intentionally small and server-rendered, with a focused workflow 
 ## What You Can Do With It
 
 - As a supervisor, add students with degree type, thesis topic, and timeline information. Assign or remove existing advisors from each thesis in **Manage access**.
+- If you have supervision rights, the student list shows your role on each thesis (**Supervisor** or **Advisor**) beside the degree.
 - As an administrator, create accounts, change rights, reset passwords, and disable or permanently remove accounts in **Manage access**. Transfer a departing supervisor’s theses first.
 - Change your own sign-in name under **More → My account**. Your password, thesis assignments, and agent tokens follow your account.
 - Track each student through thesis phases from planning to submission.

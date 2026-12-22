@@ -19,9 +19,10 @@ async function getWorkspaceHistory(env: Env, studentId: number, user: SessionUse
 
 export async function renderDashboard(env: Env, url: URL, sessionUser: SessionUser, showStyleGuide: boolean): Promise<Response> {
   const filters = getDashboardFilters(url.searchParams);
+  const studentOptions = { userId: sessionUser.id, includeViewerRole: sessionUser.canSupervise };
   const [activeStudents, archivedStudents, dashboardLanes] = await Promise.all([
-    listStudents(env.DB, { userId: sessionUser.id }),
-    listStudents(env.DB, { onlyArchived: true, userId: sessionUser.id }),
+    listStudents(env.DB, studentOptions),
+    listStudents(env.DB, { ...studentOptions, onlyArchived: true }),
     resolveDashboardLanesForApp(env),
   ]);
   const students = filters.scope === "archived" ? archivedStudents : activeStudents;

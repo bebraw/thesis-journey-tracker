@@ -272,6 +272,21 @@ describe("multi-user access control", () => {
     expect((await visit("/actions/export-json")).status).toBe(403);
   });
 
+  it("shows each thesis assignment beside the degree only for users who can supervise", async () => {
+    const id = env.DB.seedRow("students", { name: "Advised Student", degree_type: "msc", current_phase: "editing" });
+    env.DB.seedRow("thesis_assignments", { student_id: id, user_id: 1, assignment_role: "advisor" });
+    const dashboard = async (name: string, password: string) => {
+      const cookie = await loginWithPassword(fetchHandler, env, name, password);
+      return (await fetchHandler(new Request("http://localhost/", { headers: { cookie } }), env)).text();
+    };
+    const mixed = await dashboard("Advisor", "editor-password");
+    expect(mixed).toMatch(/Base Student<\/a>\s*<span[^>]*>[^<]+ · Supervisor<\/span>/);
+    expect(mixed).toContain("MSc · Advisor");
+    const advisor = await dashboard("Professor", "readonly-password");
+    expect(advisor).toContain("Base Student");
+    expect(advisor).not.toMatch(/ · (Advisor|Supervisor)/);
+  });
+
   it("shows separate active and archived student counts", async () => {
     const cookie = await loginWithPassword(fetchHandler, env, "Advisor", "editor-password");
     expect(cookie.startsWith("thesis_session=")).toBe(true);

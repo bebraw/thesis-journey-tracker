@@ -124,19 +124,20 @@ function prepareStudentRows(
     const statusId = meetingStatusId(student);
     const targetSubmissionDate = getTargetSubmissionDate(student);
     const degreeLabel = getDegreeLabel(student.degreeType, DEGREE_TYPES);
+    const roleLabel = student.viewerRole === "supervisor" ? "Supervisor" : student.viewerRole === "advisor" ? "Advisor" : "";
     const phaseLabel = phaseLabelMap.get(student.currentPhase) || getPhaseLabel(student.currentPhase, PHASES);
     const isSelected = selectedStudent ? selectedStudent.id === student.id : false;
     const summaryHtml = renderView(
       `<div class="min-w-0">
         <a &class="linkClass" &href="href" data-inline-select="1" &data-student-id="studentIdAttr" &children="name"></a>
-        <span class="mt-0.5 block text-xs text-app-text-muted dark:text-app-text-muted-dark" &children="degreeLabel"></span>
+        <span class="mt-0.5 block text-xs text-app-text-muted dark:text-app-text-muted-dark" &children="summaryLabel"></span>
       </div>`,
       {
         linkClass: `block text-sm leading-5 font-medium ${TEXT_LINK}`,
         href: buildDashboardHref(filters, student.id),
         studentIdAttr: String(student.id),
         name: student.name,
-        degreeLabel,
+        summaryLabel: roleLabel ? `${degreeLabel} · ${roleLabel}` : degreeLabel,
       },
     );
 

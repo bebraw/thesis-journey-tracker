@@ -7,6 +7,7 @@ export type PhaseId = "research_plan" | "researching" | "editing" | "submitted";
 export type DegreeId = "bsc" | "msc" | "dsc";
 
 export interface Student {
+  viewerRole?: "supervisor" | "advisor";
   id: number;
   name: string;
   email: string | null;
@@ -69,11 +70,13 @@ export interface CreatePhaseAuditInput {
 
 export interface StudentQueryOptions {
   userId?: number;
+  includeViewerRole?: boolean;
   includeArchived?: boolean;
   onlyArchived?: boolean;
 }
 
 export interface StudentRow {
+  viewer_role?: Student["viewerRole"];
   id: number | string;
   name: string;
   email: string | null;
@@ -106,10 +109,12 @@ export interface PhaseAuditRow {
 
 export function prepareListStudents(db: D1Database, options: StudentQueryOptions): D1PreparedStatement {
   const whereClause = buildStudentVisibilityWhereClause("s", options);
+  const viewerId = options.includeViewerRole ? options.userId : undefined;
   return db
     .prepare(
       `SELECT
          s.*,
+         ${viewerId !== undefined ? "(SELECT assignment_role FROM thesis_assignments WHERE student_id = s.id AND user_id = ?) AS viewer_role," : ""}
          COUNT(ml.id) AS log_count,
          MAX(ml.happened_at) AS last_log_at
        FROM students s
@@ -125,7 +130,7 @@ export function prepareListStudents(db: D1Database, options: StudentQueryOptions
          DATE(s.start_date, '+6 months') ASC,
          s.name ASC`,
     )
-    .bind(...actorParameters(options.userId));
+    .bind(...actorParameters(viewerId), ...actorParameters(options.userId));
 }
 
 export async function listStudents(db: D1Database, options: StudentQueryOptions = {}): Promise<Student[]> {
@@ -331,6 +336,7 @@ export async function createPhaseAuditEntry(db: D1Database, input: CreatePhaseAu
 
 export function mapStudentRow(row: StudentRow): Student {
   return {
+    ...(row.viewer_role && { viewerRole: row.viewer_role }),
     id: parseDbNumber(row.id),
     name: row.name,
     email: row.email,
