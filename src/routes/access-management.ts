@@ -4,6 +4,7 @@ import {
   assignUnownedTheses,
   changeAccountStatus,
   changeAdvisor,
+  correctMySupervision,
   createManagedAccount,
   deleteManagedAccount,
   getAdvisorChoices,
@@ -15,6 +16,7 @@ import {
   type AccountRights,
 } from "../auth/access-management";
 import { readFormData } from "../http/request-body";
+import { appendDashboardMessage, getDashboardReturnPath } from "./dashboard/filters";
 import { parseUsername } from "../auth/username";
 import { htmlResponse, redirect } from "../http/response";
 import { renderAccessManagement } from "../view/access-management.htmlisp";
@@ -74,6 +76,15 @@ async function handleAccessChange(request: Request, env: Env, user: SessionUser)
     );
   }
   if (!user.isAdmin) return forbidden();
+  if (action === "correct-my-role") {
+    const previousLead = id(form.get("previousLead"));
+    const ok =
+      Boolean(accountId && studentId && previousLead) && (await correctMySupervision(env.DB, user, studentId, previousLead, accountId));
+    const message = ok
+      ? { notice: accountId === user.id ? "You are now the supervisor." : "You are now an advisor." }
+      : { error: "Could not change your role. Check the current supervisor and try again." };
+    return redirect(appendDashboardMessage(await getDashboardReturnPath(request), { selectedId: studentId, ...message }));
+  }
   if (action === "assign-unowned") {
     const ids = [...new Set(form.getAll("studentId").map(id))];
     const ok = accountId > 0 && ids.length > 0 && !ids.includes(0) && (await assignUnownedTheses(env.DB, user, accountId, ids));

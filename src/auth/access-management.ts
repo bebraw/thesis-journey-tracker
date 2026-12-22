@@ -220,6 +220,56 @@ export async function assignUnownedTheses(
   return result.results?.length === studentIds.length;
 }
 
+export interface SupervisionOptions {
+  current: AccountChoice;
+  replacements: AccountChoice[];
+  isSupervisor: boolean;
+}
+
+export async function getSupervisionOptions(db: D1Database, user: SessionUser, studentId: number): Promise<SupervisionOptions | null> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.name, lead.user_id AS lead_id FROM app_users u
+       JOIN thesis_assignments lead ON lead.student_id = ?3 AND lead.assignment_role = 'supervisor'
+       JOIN thesis_assignments mine ON mine.student_id = ?3 AND mine.user_id = ?1
+       WHERE ${admin} AND u.can_supervise = 1 AND u.role = 'editor' AND u.disabled_at IS NULL
+       AND (lead.user_id = ?1 OR u.id IN (?1, lead.user_id)) ORDER BY u.name, u.id`,
+    )
+    .bind(user.id, user.sessionVersion, studentId)
+    .all<AccountChoice & { lead_id: number }>();
+  const current = results.find((row) => row.id === row.lead_id);
+  if (!current) return null;
+  return { current, replacements: results.filter((row) => row.id !== current.id), isSupervisor: current.id === user.id };
+}
+
+export async function correctMySupervision(
+  db: D1Database,
+  actor: SessionUser,
+  studentId: number,
+  currentLead: number,
+  nextLead: number,
+): Promise<boolean> {
+  if (currentLead === nextLead || (actor.id !== currentLead && actor.id !== nextLead)) return false;
+  // Demote first to satisfy the unique supervisor index. Both assignments change in one statement.
+  const result = await db
+    .prepare(
+      `INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
+       SELECT ?3, person, new_role FROM (
+         SELECT ?4 AS person, 'advisor' AS new_role UNION ALL SELECT ?5, 'supervisor'
+       )
+       WHERE ${admin}
+         AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1)
+         AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?4 AND assignment_role = 'supervisor')
+         AND EXISTS (SELECT 1 FROM app_users WHERE id = ?5 AND can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL)
+       ORDER BY new_role
+       ON CONFLICT(student_id, user_id) DO UPDATE SET assignment_role = excluded.assignment_role
+       RETURNING user_id`,
+    )
+    .bind(actor.id, actor.sessionVersion, studentId, currentLead, nextLead)
+    .run();
+  return result.results?.length === 2;
+}
+
 export async function transferSupervision(
   db: D1Database,
   actor: SessionUser,

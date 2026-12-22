@@ -287,6 +287,36 @@ describe("multi-user access control", () => {
     expect(advisor).not.toMatch(/ · (Advisor|Supervisor)/);
   });
 
+  it("lets an assigned admin correct their role from both full and inline student details", async () => {
+    const cookie = await loginWithPassword(fetchHandler, env, "Advisor", "editor-password");
+    const visit = async (path: string) => (await fetchHandler(new Request(`http://localhost${path}`, { headers: { cookie } }), env)).text();
+    expect(await visit("/partials/student/1")).toContain("Manage supervision rights");
+    await seedTestUsers(env.DB, [{ name: "New lead", password: "second-password", role: "editor", canSupervise: true }]);
+    const accountId = String(env.DB.appUsers.find((user) => user.name === "New lead")!.id);
+    for (const path of ["/?selected=1", "/partials/student/1"]) {
+      const panel = await visit(path);
+      expect(panel).toMatch(/Edit details[\s\S]*Your role: Supervisor/);
+      expect(panel).toContain("Change my role to advisor");
+      expect(panel).toContain("New lead");
+    }
+    const response = await fetchHandler(
+      sameOriginRequest("http://localhost/access", {
+        method: "POST",
+        headers: { cookie },
+        body: new URLSearchParams({ action: "correct-my-role", studentId: "1", previousLead: "1", accountId, returnTo: "/?search=Base" }),
+      }),
+      env,
+    );
+    const location = response.headers.get("location")!;
+    expect(location).toContain("selected=1");
+    expect(location).toContain("search=Base");
+    const updated = await visit(location);
+    expect(updated).toContain(" · Advisor");
+    expect(updated).toContain("Your role: Advisor · Supervisor: New lead");
+    expect(updated).toContain("Make me supervisor");
+    expect(updated).not.toContain("Archive student");
+  });
+
   it("shows separate active and archived student counts", async () => {
     const cookie = await loginWithPassword(fetchHandler, env, "Advisor", "editor-password");
     expect(cookie.startsWith("thesis_session=")).toBe(true);

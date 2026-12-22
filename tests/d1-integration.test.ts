@@ -9,7 +9,7 @@ import { handleMcp } from "../src/agent/mcp";
 import { handleAgentAccess } from "../src/routes/agent-access";
 import { getLoginAttempt, recordLoginFailure, revokeAuthUserSessions } from "../src/auth/store";
 import { renameOwnAccount } from "../src/auth/username";
-import { createManagedAccount, updateManagedAccount } from "../src/auth/access-management";
+import { correctMySupervision, createManagedAccount, updateManagedAccount } from "../src/auth/access-management";
 import { deleteAppSecret, getAppSecret, upsertAppSecret } from "../src/app-settings/store";
 import {
   archiveStudent,
@@ -67,6 +67,28 @@ describe("D1-backed db helpers", () => {
     await runStatement(platform.env.DB, "DELETE FROM app_secrets");
   });
 
+  it("corrects a supervisor assignment atomically and rejects stale or unauthorized changes", async () => {
+    const db = platform.env.DB;
+    const admin = { id: 1, name: "Admin", role: "editor" as const, sessionVersion: 1, isAdmin: true, canSupervise: true };
+    await runStatement(
+      db,
+      `INSERT INTO app_users (id, name, role, password_hash, is_admin, can_supervise) VALUES
+      (1,'Admin','editor','hash',1,1),(2,'Lead','editor','hash',0,1),(3,'Reader','readonly','hash',0,0)`,
+    );
+    await runStatement(db, "INSERT INTO students (id,name,current_phase) VALUES (1,'Student','editing')");
+    await runStatement(db, "INSERT INTO thesis_assignments VALUES (1,1,'supervisor'),(1,2,'advisor'),(1,3,'advisor')");
+    const roles = async () =>
+      (await db.prepare("SELECT assignment_role FROM thesis_assignments ORDER BY user_id").all()).results.map((row) => row.assignment_role);
+    expect(await correctMySupervision(db, { ...admin, id: 2 }, 1, 1, 2)).toBe(false);
+    expect(await correctMySupervision(db, admin, 1, 1, 3)).toBe(false);
+    expect(await roles()).toEqual(["supervisor", "advisor", "advisor"]);
+    expect(await correctMySupervision(db, admin, 1, 1, 2)).toBe(true);
+    expect(await correctMySupervision(db, admin, 1, 1, 2)).toBe(false);
+    expect(await roles()).toEqual(["advisor", "supervisor", "advisor"]);
+    expect(await correctMySupervision(db, admin, 1, 2, 1)).toBe(true);
+    expect(await roles()).toEqual(["supervisor", "advisor", "advisor"]);
+  });
+
   it("reads aggregated student data from a local D1 binding", async () => {
     const studentId = await createStudent(platform.env.DB, {
       name: "D1 Student",
@@ -113,9 +135,7 @@ describe("D1-backed db helpers", () => {
     await platform.env.DB.prepare("INSERT INTO thesis_assignments VALUES (?,42,'supervisor')").bind(studentId).run();
     const backup = await collectStudentBackup(platform.env.DB);
     expect(backup.installationId).toMatch(/^[a-f0-9]{32}$/);
-    expect(backup.bundles).toEqual([
-      { student, logs, phaseAudit, assignments: [{ userId: 42, name: "Lead", role: "supervisor" }] },
-    ]);
+    expect(backup.bundles).toEqual([{ student, logs, phaseAudit, assignments: [{ userId: 42, name: "Lead", role: "supervisor" }] }]);
   });
 
   it("clears a saved next meeting when a meeting log has no follow-up time", async () => {

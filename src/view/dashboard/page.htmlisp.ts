@@ -28,6 +28,7 @@ export function renderDashboardPage(data: DashboardPageData): string {
     ? renderSelectedStudentPanel(selectedStudent, logs, phaseAudit, {
         canEdit,
         canManage: data.canManageSelected,
+        supervision: data.supervision,
         dashboardLanes,
         filters,
         timeZone,

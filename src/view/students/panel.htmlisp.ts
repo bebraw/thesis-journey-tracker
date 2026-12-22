@@ -1,16 +1,18 @@
 import { formatDateTime, toDateTimeLocalInput } from "../../formatting";
 import { raw } from "../../htmlisp";
 import type { DashboardLaneDefinition } from "../../dashboard-lanes";
+import type { SupervisionOptions } from "../../auth/access-management";
 import { DEGREE_TYPES, getDegreeLabel, getPhaseLabel, getStudentFormValues, getTargetSubmissionDate, PHASES } from "../../students";
 import type { MeetingLog, PhaseAuditEntry, Student } from "../../students/store";
 import { describeMeetingSchedule } from "../../students/recurrence";
-import { FIELD_CONTROL, FORM_STACK, renderButton, renderInputField, renderTextareaField } from "../../ui";
+import { FIELD_CONTROL, FORM_STACK, renderButton, renderInputField, renderSelectField, renderTextareaField } from "../../ui";
 import type { DashboardFilters } from "../types";
 import { renderView } from "../shared.htmlisp";
 import { DATETIME_LOCAL_HALF_HOUR_STEP } from "./date-time";
 import { renderStudentFormFields } from "./form-fields";
 
 interface StudentPanelOptions {
+  supervision?: SupervisionOptions | null;
   canEdit?: boolean;
   canManage?: boolean;
   dashboardLanes?: DashboardLaneDefinition[];
@@ -49,6 +51,55 @@ function disclosure(label: string, content: string, attrs = ""): string {
     label,
     content: raw(content),
   });
+}
+
+function renderMyRole(student: Student, team: SupervisionOptions, hiddenReturn: string): string {
+  const { current, replacements, isSupervisor } = team;
+  const role = renderView('<p class="mb-2 text-sm font-medium" &children="label"></p>', {
+    label: isSupervisor ? "Your role: Supervisor" : `Your role: Advisor · Supervisor: ${current.name}`,
+  });
+  if (!replacements.length) {
+    return (
+      role +
+      renderView('<p class="mb-4 text-sm"><a class="underline" &href="href">Manage supervision rights</a></p>', {
+        href: `/access?studentId=${student.id}`,
+      })
+    );
+  }
+  const choice = isSupervisor
+    ? renderSelectField({
+        label: "New supervisor",
+        name: "accountId",
+        value: "",
+        attrs: { required: true },
+        options: [{ value: "", label: "Select a supervisor" }, ...replacements.map(({ id, name }) => ({ value: String(id), label: name }))],
+      })
+    : renderView('<input type="hidden" name="accountId" &value="id" />', { id: String(replacements[0].id) });
+  return (
+    role +
+    renderView(
+      `<form method="post" action="/access" class="mb-4 grid gap-2 border-b border-app-line pb-4 dark:border-app-line-dark" &data-confirm-message="confirm">
+      <input type="hidden" name="action" value="correct-my-role" />
+      <input type="hidden" name="studentId" &value="studentId" />
+      <input type="hidden" name="previousLead" &value="previousLead" />
+      <fragment &children="hiddenReturn"></fragment>
+      <fragment &children="choice"></fragment>
+      <p class="text-xs text-app-text-muted dark:text-app-text-muted-dark" &children="explanation"></p>
+      <fragment &children="button"></fragment>
+    </form>`,
+      {
+        studentId: String(student.id),
+        previousLead: String(current.id),
+        hiddenReturn: raw(hiddenReturn),
+        choice: raw(choice),
+        explanation: isSupervisor ? "You’ll keep access as an advisor." : `${current.name} will stay on the thesis as an advisor.`,
+        confirm: `Change the supervisor for ${student.name} and keep the previous supervisor as an advisor?`,
+        button: raw(
+          renderButton({ label: isSupervisor ? "Change my role to advisor" : "Make me supervisor", type: "submit", variant: "neutral" }),
+        ),
+      },
+    )
+  );
 }
 
 function renderRecordActions(student: Student, hiddenReturn: string): string {
@@ -276,7 +327,13 @@ export function renderSelectedStudentPanel(
       ),
       lastMeeting: raw(lastMeeting),
       noteForm: raw(noteForm),
-      details: raw(disclosure(editable ? "Edit details" : "Student details", editable ? editForm : overview, "data-student-details")),
+      details: raw(
+        disclosure(
+          editable ? "Edit details" : "Student details",
+          (options.supervision ? renderMyRole(student, options.supervision, hiddenReturn) : "") + (editable ? editForm : overview),
+          "data-student-details",
+        ),
+      ),
       earlierNotes: raw(
         disclosure(
           `Earlier notes (${Math.max(0, logs.length - 1)})`,

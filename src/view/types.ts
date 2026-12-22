@@ -1,5 +1,6 @@
 import type { MeetingLog, PhaseAuditEntry, Student } from "../students/store";
 import type { DashboardLaneDefinition } from "../dashboard-lanes";
+import type { SupervisionOptions } from "../auth/access-management";
 
 export interface ViewerContext {
   name: string;
@@ -31,6 +32,7 @@ export interface DashboardPageData {
   students: Student[];
   selectedStudent: Student | null;
   canManageSelected: boolean;
+  supervision?: SupervisionOptions | null;
   logs: MeetingLog[];
   phaseAudit: PhaseAuditEntry[];
   dashboardLanes: DashboardLaneDefinition[];

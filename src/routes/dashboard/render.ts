@@ -1,4 +1,5 @@
 import type { SessionUser } from "../../auth";
+import { getSupervisionOptions } from "../../auth/access-management";
 import type { Env } from "../../app-env";
 import { DEFAULT_TIME_ZONE } from "../../date-time";
 import { resolveDashboardLanesForApp } from "../../dashboard-lanes";
@@ -9,12 +10,13 @@ import { renderAddStudentPage, renderDashboardPage, renderEmptySelectedPanel, re
 import { getDashboardFilters } from "./filters";
 
 async function getWorkspaceHistory(env: Env, studentId: number, user: SessionUser) {
-  const [logs, phaseAudit, canManage] = await Promise.all([
+  const [logs, phaseAudit, canManage, supervision] = await Promise.all([
     listLogsForStudent(env.DB, studentId, user.id),
     listPhaseAuditEntriesForStudent(env.DB, studentId, user.id),
     user.canSupervise && user.role === "editor" ? canManageStudent(env.DB, studentId, user.id) : false,
+    user.isAdmin ? getSupervisionOptions(env.DB, user, studentId) : null,
   ]);
-  return { logs, phaseAudit, canManage };
+  return { logs, phaseAudit, canManage, supervision };
 }
 
 export async function renderDashboard(env: Env, url: URL, sessionUser: SessionUser, showStyleGuide: boolean): Promise<Response> {
@@ -32,9 +34,9 @@ export async function renderDashboard(env: Env, url: URL, sessionUser: SessionUs
   const parsedSelectedId = selectedIdParam ? Number.parseInt(selectedIdParam, 10) : 0;
   const selectedId = Number.isFinite(parsedSelectedId) ? parsedSelectedId : 0;
   const selectedStudent = students.find((student) => student.id === selectedId) || null;
-  const { logs, phaseAudit, canManage } = selectedStudent
+  const { logs, phaseAudit, canManage, supervision } = selectedStudent
     ? await getWorkspaceHistory(env, selectedStudent.id, sessionUser)
-    : { logs: [], phaseAudit: [], canManage: false };
+    : { logs: [], phaseAudit: [], canManage: false, supervision: null };
 
   const notice = url.searchParams.get("notice");
   const error = url.searchParams.get("error");
@@ -52,6 +54,7 @@ export async function renderDashboard(env: Env, url: URL, sessionUser: SessionUs
       viewer: sessionUser,
       students,
       canManageSelected: canManage,
+      supervision,
       selectedStudent,
       logs,
       phaseAudit,
@@ -95,11 +98,12 @@ export async function renderStudentPanelPartial(env: Env, url: URL, studentId: n
     return htmlFragmentResponse(renderEmptySelectedPanel("Student not found."), 404);
   }
 
-  const { logs, phaseAudit, canManage } = await getWorkspaceHistory(env, studentId, sessionUser);
+  const { logs, phaseAudit, canManage, supervision } = await getWorkspaceHistory(env, studentId, sessionUser);
   return htmlFragmentResponse(
     renderSelectedStudentPanel(selectedStudent, logs, phaseAudit, {
       canEdit: sessionUser.role === "editor",
       canManage,
+      supervision,
       dashboardLanes,
       filters,
       timeZone: DEFAULT_TIME_ZONE,
