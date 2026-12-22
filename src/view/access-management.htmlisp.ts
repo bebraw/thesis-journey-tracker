@@ -81,17 +81,25 @@ function accountFields(account?: ManagedAccount): string {
     value: account?.name || "",
     attrs: { pattern: ".{1,100}", title: "Use 1 to 100 characters.", autocomplete: "off" },
   });
-  const access = renderSelectField({
-    name: "role",
-    label: "Thesis access",
-    value: account?.can_supervise && account.role === "editor" ? "supervisor" : account?.role || "readonly",
+  const thesisRole = renderSelectField({
+    name: "thesisRole",
+    label: "Thesis role",
+    value: account?.can_supervise ? "supervisor" : "advisor",
     options: [
-      { value: "readonly", label: "Advisor · read only" },
-      { value: "editor", label: "Advisor · read and edit" },
-      { value: "supervisor", label: "Supervisor · read and edit" },
+      { value: "advisor", label: "Advisor" },
+      { value: "supervisor", label: "Supervisor" },
     ],
   });
-  return name + access + checkbox("isAdmin", "Administrator", "yes", account?.is_admin === 1);
+  const permissions = renderSelectField({
+    name: "role",
+    label: "Permissions",
+    value: account?.role || "readonly",
+    options: [
+      { value: "readonly", label: "Read only" },
+      { value: "editor", label: "Read and edit" },
+    ],
+  });
+  return name + thesisRole + permissions + checkbox("isAdmin", "Administrator", "yes", account?.is_admin === 1);
 }
 
 function accountSection(accounts: ManagedAccount[]): string {
@@ -105,7 +113,14 @@ function accountSection(accounts: ManagedAccount[]): string {
   });
   const entries = accounts.map((account) => {
     const identifiers = { accountId: account.id, version: account.session_version };
-    const status = account.disabled_at ? "Disabled" : account.is_admin ? "Administrator" : account.can_supervise ? "Supervisor" : "Advisor";
+    const status = [
+      account.disabled_at && "Disabled",
+      account.can_supervise ? "Supervisor" : "Advisor",
+      account.role === "editor" ? "Read and edit" : "Read only",
+      account.is_admin && "Administrator",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const forms = [
       post("update-account", accountFields(account), "Save account", identifiers),
       renderDisclosure({
@@ -250,7 +265,7 @@ export function renderAccessManagement(
   notice: string | null,
   error: string | null,
 ): string {
-  const supervisors = accounts.filter((account) => account.can_supervise === 1 && account.role === "editor" && !account.disabled_at);
+  const supervisors = accounts.filter((account) => account.can_supervise === 1 && !account.disabled_at);
   const sections = [teamSection(theses, thesis, supervisors, user.isAdmin === true, advisors)];
   if (user.isAdmin) sections.push(unassignedTheses(theses, supervisors), accountSection(accounts));
   return renderAuthedPageDocument({

@@ -14,7 +14,7 @@ export async function renderDataTools(url: URL, env: Env, sessionUser: SessionUs
   const [storedDashboardLanes, dashboardLanes, supervisors] = await Promise.all([
     getStoredDashboardLaneConfig(env),
     resolveDashboardLanesForApp(env),
-    env.DB.prepare("SELECT id, name FROM app_users WHERE can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL ORDER BY name").all<{
+    env.DB.prepare("SELECT id, name FROM app_users WHERE can_supervise = 1 AND disabled_at IS NULL ORDER BY name").all<{
       id: number;
       name: string;
     }>(),

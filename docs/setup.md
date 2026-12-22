@@ -97,7 +97,7 @@ If both flags are already `1` on your account, sign in with your existing passwo
 npx wrangler d1 execute thesis_tracker_db --local --command "UPDATE app_users SET is_admin = 1, can_supervise = 1, session_version = session_version + 1 WHERE id = VERIFIED_ID AND role = 'editor' AND disabled_at IS NULL AND NOT EXISTS (SELECT 1 FROM app_users WHERE is_admin = 1 AND disabled_at IS NULL) RETURNING id, name"
 ```
 
-Sign in and open **More → Manage access** to create accounts, grant rights, reset passwords, and assign or transfer lead supervision. An editor can update assigned theses. A supervisor can also create a thesis and manage its advisors. Read-only accounts can review the full record for each assigned thesis, including internal notes.
+Sign in and open **More → Manage access** to create accounts, grant rights, reset passwords, and assign or transfer lead supervision. Choose **Thesis role** and **Permissions** independently. Supervisors can lead theses with either permission level. Read-only supervisors and advisors can review the full record for each assigned thesis, including internal notes. Both can update active records with **Read and edit**. Supervisors with edit rights can also create theses and manage their advisors. The **Administrator** checkbox grants separate account and team management rights.
 
 Anyone with a login can open **More → My account**, enter an available username and select **Save username**. Use the new name with your existing password the next time you sign in. The browser where you made the change stays signed in. Other browsers will ask you to sign in again. Your permissions, thesis assignments and agent tokens stay with your account.
 

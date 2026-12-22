@@ -39,11 +39,10 @@ function forbidden(): Response {
 
 function readRights(form: FormData): AccountRights | null {
   const name = parseUsername(form.get("name"));
-  const selection = form.get("role");
-  const canSupervise = selection === "supervisor";
-  const role = canSupervise ? "editor" : selection;
-  if (!name || !isAccessRole(role)) return null;
-  return { name, role, isAdmin: form.get("isAdmin") === "yes", canSupervise };
+  const thesisRole = form.get("thesisRole");
+  const role = form.get("role");
+  if (!name || !isAccessRole(role) || (thesisRole !== "advisor" && thesisRole !== "supervisor")) return null;
+  return { name, role, isAdmin: form.get("isAdmin") === "yes", canSupervise: thesisRole === "supervisor" };
 }
 
 async function newPasswordHash(form: FormData): Promise<string | null> {
@@ -102,7 +101,7 @@ async function handleAccessChange(request: Request, env: Env, user: SessionUser)
   }
   if (action === "create-account" || action === "update-account") {
     const rights = readRights(form);
-    if (!rights) return feedback(false, "", "Enter an account name of up to 100 characters and select thesis access.");
+    if (!rights) return feedback(false, "", "Enter an account name of up to 100 characters and select a thesis role and permissions.");
     if (action === "update-account") {
       const ok = Boolean(accountId && version) && (await updateManagedAccount(env.DB, user, accountId, version, rights));
       return feedback(

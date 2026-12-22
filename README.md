@@ -1,6 +1,6 @@
 # Thesis Journey Tracker
 
-Thesis Journey Tracker is a private advising dashboard for following students as they move through a thesis process. Supervisors manage their theses and attach advisors. Each advisor sees only assigned students and their supervision history. Administrators manage accounts and rights.
+Thesis Journey Tracker is a private advising dashboard for following students as they move through a thesis process. Supervisors and advisors see their assigned students and supervision history. Administrators manage accounts and rights.
 
 The project is intentionally small and server-rendered, with a focused workflow for thesis advising instead of a generic student information system.
 
@@ -46,7 +46,8 @@ The project is intentionally small and server-rendered, with a focused workflow 
 
 ## What You Can Do With It
 
-- As a supervisor, add students with degree type, thesis topic, and timeline information. Assign or remove existing advisors from each thesis in **Manage access**.
+- In **Manage access → Accounts**, administrators choose **Thesis role** (Advisor or Supervisor) and **Permissions** (Read only or Read and edit) separately. A read-only supervisor can lead a thesis and review its records. Changing permissions preserves assignments. Administrator rights are separate.
+- As a supervisor with edit rights, add students with degree type, thesis topic, and timeline information. Assign or remove existing advisors from each thesis in **Manage access**.
 - If you also advise a thesis you supervise, open **Record actions → Manage advisors**, select your own name under **Advisor to add**, and choose **Add advisor**. Separate people are recommended. If an administrator later transfers supervision, you keep your advisor assignment. Removing yourself from the advisor list leaves supervision unchanged.
 - If you have supervision rights, the student list shows your role on each thesis (**Supervisor** or **Advisor**) beside the degree.
 - As an administrator, open **Edit details** (**Student details** for archived records) to check your role. To stay on a thesis as an advisor, select the correct supervisor and choose **Change my role to advisor**. If no replacement is available, grant the correct account supervision rights in **Manage access** first. **Make me supervisor** also keeps the previous supervisor as an advisor.
@@ -64,7 +65,7 @@ The project is intentionally small and server-rendered, with a focused workflow 
 - Search students and filter by degree, phase, meeting status, or unfinished MSc theses past their target. Meetings within the next 72 hours are marked as soon; later meetings are scheduled.
 - Use the Gantt view to estimate advisor workload visually from student start dates and degree-based thesis duration assumptions.
 - Archive a student to keep their supervision history. To remove a duplicate, open its record under **Archived → Record actions**, choose **Permanently delete student**, and confirm the record ID. Only the lead supervisor can delete the record. Deletion removes its meeting notes, phase history, and thesis assignments. Choose **Restore to active students** to resume supervision.
-- Administrators can export and restore full student JSON backups. Supervisors can download a Markdown report covering their assigned cohort.
+- Administrators can export and restore full student JSON backups. Supervisors with edit rights can download a Markdown report covering their assigned cohort.
 - Store automated Cloudflare backups in R2 when deployed with the scheduled backup setup.
 
 ## Quick Start

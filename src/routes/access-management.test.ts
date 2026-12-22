@@ -87,11 +87,27 @@ describe("managing access", () => {
     expect(saved(await post(lead, "add-advisor", { accountId: "3", studentId: "4" }))).toBe(false);
   });
 
+  it("changes editing rights independently of supervision and keeps the lead assigned", async () => {
+    const rights = { accountId: "2", name: "Lead", thesisRole: "supervisor" };
+    expect(saved(await post(admin, "update-account", { ...rights, version: "1", role: "readonly" }))).toBe(true);
+    expect(db.appUsers.find((user) => user.id === 2)).toMatchObject({ can_supervise: 1, role: "readonly", session_version: 2 });
+    const reader = { ...lead, sessionVersion: 2, role: "readonly" as const };
+    expect((await post(reader, "add-advisor", { studentId: "1", accountId: "3" })).status).toBe(403);
+    expect(saved(await post(admin, "assign-unowned", { studentId: "4", accountId: "2" }))).toBe(true);
+    expect(saved(await post(admin, "update-account", { ...rights, version: "2", role: "editor" }))).toBe(true);
+    expect((await get({ ...lead, sessionVersion: 3 }, 1)).status).toBe(200);
+    expect((await get({ ...lead, sessionVersion: 3 }, 4)).status).toBe(200);
+  });
+
   it("protects the last admin, all supervised theses, and concurrent changes, and keeps old access revoked after enabling an account", async () => {
     expect(saved(await post(admin, "disable-account", { accountId: "1", version: "1" }))).toBe(false);
-    expect(saved(await post(admin, "update-account", { accountId: "1", version: "1", name: "Admin", role: "readonly" }))).toBe(false);
+    expect(
+      saved(await post(admin, "update-account", { accountId: "1", version: "1", name: "Admin", thesisRole: "advisor", role: "readonly" })),
+    ).toBe(false);
     expect(saved(await post(admin, "disable-account", { accountId: "2", version: "1" }))).toBe(false);
-    expect(saved(await post(admin, "update-account", { accountId: "2", version: "1", name: "Lead", role: "readonly" }))).toBe(false);
+    expect(
+      saved(await post(admin, "update-account", { accountId: "2", version: "1", name: "Lead", thesisRole: "advisor", role: "readonly" })),
+    ).toBe(false);
     const token = await createAgentToken(db, advisor, "Reader token", 30);
     const bearer = new Request("https://test/mcp", { headers: { Authorization: `Bearer ${token}` } });
     expect(await authenticateAgent(bearer, db)).toMatchObject({ id: 3 });
@@ -105,14 +121,22 @@ describe("managing access", () => {
   });
 
   it("creates named accounts without overwriting existing credentials and resets passwords independently of rights", async () => {
-    const payload = { name: "New advisor", role: "editor", password: "test-account-password" };
+    const payload = { name: "New advisor", thesisRole: "advisor", role: "editor", password: "test-account-password" };
     expect(saved(await post(admin, "create-account", payload))).toBe(true);
     const account = db.appUsers.find((entry) => entry.name === payload.name)!;
     expect(account).toMatchObject({ role: "editor", can_supervise: 0, is_admin: 0 });
     expect(saved(await post(admin, "create-account", { ...payload, password: "different-new-password" }))).toBe(false);
     expect(db.appUsers.find((entry) => entry.id === account.id)?.password_hash).toBe(account.password_hash);
     expect(
-      saved(await post(admin, "update-account", { accountId: String(account.id), version: "1", name: "Renamed", role: "supervisor" })),
+      saved(
+        await post(admin, "update-account", {
+          accountId: String(account.id),
+          version: "1",
+          name: "Renamed",
+          thesisRole: "supervisor",
+          role: "editor",
+        }),
+      ),
     ).toBe(true);
     expect(
       saved(await post(admin, "reset-password", { accountId: String(account.id), version: "2", password: "updated-fresh-password" })),
@@ -126,7 +150,7 @@ describe("managing access", () => {
     db.sqlite.exec(`INSERT INTO app_users (id, name, role, password_hash) VALUES
       (5, 'ÄITI', 'readonly', 'first'), (6, 'äiti', 'readonly', 'second')`);
     const update = (accountId: string, name: string, version = "1") =>
-      post(admin, "update-account", { accountId, version, name, role: "editor" });
+      post(admin, "update-account", { accountId, version, name, thesisRole: "advisor", role: "editor" });
     expect(saved(await update("5", "ÄITI"))).toBe(true);
     expect(saved(await update("6", "äiti"))).toBe(true);
     expect(saved(await update("5", "äITI", "2"))).toBe(false);
@@ -172,7 +196,14 @@ describe("managing access", () => {
     expect(db.sqlite.prepare("SELECT user_id FROM agent_tokens").all()).toEqual([{ user_id: lead.id }]);
     expect(await authenticateAgent(bearer(leadToken), db)).toMatchObject({ id: lead.id });
     expect(
-      saved(await post(admin, "create-account", { name: advisor.name, role: "readonly", password: "replacement-user-password" })),
+      saved(
+        await post(admin, "create-account", {
+          name: advisor.name,
+          thesisRole: "advisor",
+          role: "readonly",
+          password: "replacement-user-password",
+        }),
+      ),
     ).toBe(true);
     expect(db.appUsers.find((user) => user.name === advisor.name)?.id).not.toBe(advisor.id);
     expect(resolveSessionUser(await resolveAuthState({ DB: db }), { userId: advisor.id, sessionVersion: 1 })).toBeNull();

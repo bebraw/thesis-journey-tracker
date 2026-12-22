@@ -159,7 +159,7 @@ function buildImportStatements(db: D1Database, data: ResolvedBundle[], mode: "ap
           .prepare(
             `INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
            VALUES (${importedStudentId}, (SELECT id FROM app_users WHERE id = ? AND COALESCE(backup_name, name) = ? COLLATE BINARY
-             AND disabled_at IS NULL AND (? = 'advisor' OR (role = 'editor' AND can_supervise = 1))), ?)`,
+              AND disabled_at IS NULL AND (? = 'advisor' OR can_supervise = 1)), ?)`,
           )
           .bind(assignment.userId, assignment.name, assignment.role, assignment.role),
       );

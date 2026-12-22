@@ -203,7 +203,7 @@ export function renderPageHeaderNavigation(currentPage: HeaderPageId, viewer: Vi
     { label: "My account", href: "/account", current: currentPage === "account" },
     { label: "Agent access", href: "/agent-access", current: currentPage === "agent-access" },
   ];
-  if (viewer.isAdmin || viewer.canSupervise) {
+  if (viewer.isAdmin || (viewer.canSupervise && viewer.role === "editor")) {
     moreLinks.push({ label: "Manage access", href: "/access", current: currentPage === "access" });
   }
   if (viewer.canSupervise && viewer.role === "editor") {

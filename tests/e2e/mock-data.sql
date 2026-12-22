@@ -120,4 +120,4 @@ INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
 SELECT s.id, u.id, CASE WHEN u.name = 'Advisor' THEN 'supervisor' ELSE 'advisor' END
 FROM students s CROSS JOIN app_users u
 WHERE u.name IN ('Advisor', 'Professor')
-ON CONFLICT(student_id, user_id) DO NOTHING;
+ON CONFLICT(student_id, user_id, assignment_role) DO NOTHING;

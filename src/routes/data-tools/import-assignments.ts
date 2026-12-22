@@ -30,7 +30,7 @@ export async function resolveImportAssignments(
   const rows = await db
     .prepare(
       `SELECT id, name, COALESCE(backup_name, name) AS backup_name,
-    (role = 'editor' AND can_supervise = 1) AS supervisor FROM app_users WHERE disabled_at IS NULL
+    can_supervise AS supervisor FROM app_users WHERE disabled_at IS NULL
       AND EXISTS (SELECT 1 FROM student_import_administrators WHERE user_id = ? AND session_version = ?)
       ORDER BY name, id`,
     )

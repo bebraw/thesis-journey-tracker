@@ -190,7 +190,7 @@ describe("data import and export", () => {
     json.schemaVersion = version;
     if (version === 2) delete json.installationId;
     const input = JSON.stringify(json);
-    env.DB.seedRow("app_users", { id: 3, name: "Local lead", role: "editor", can_supervise: 1, password_hash: "local" });
+    env.DB.seedRow("app_users", { id: 3, name: "Local lead", role: "readonly", can_supervise: 1, password_hash: "local" });
     env.DB.seedRow("app_users", { id: 4, name: "Local reader", role: "readonly", password_hash: "local" });
     const cookie = await loginWithPassword(fetchHandler, env, "Advisor", "test-password");
     const upload = async (content: string, choices: Record<string, string> = {}) => {

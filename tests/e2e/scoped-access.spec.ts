@@ -9,13 +9,20 @@ async function signIn(page: Page, name: string, password: string) {
   await expect(page).toHaveURL(/\/$/);
 }
 
-async function createAdvisor(page: Page, advisorName: string, password: string, role: "editor" | "readonly" = "editor") {
+async function createAccountWithRights(
+  page: Page,
+  name: string,
+  password: string,
+  permissions: "editor" | "readonly" = "editor",
+  thesisRole: "advisor" | "supervisor" = "advisor",
+) {
   await page.goto("/access");
   await page.getByText("Create an account", { exact: true }).click();
   const createAccount = page.getByRole("form", { name: "Create account" });
-  await createAccount.getByLabel("Account name").fill(advisorName);
+  await createAccount.getByLabel("Account name").fill(name);
   await createAccount.getByLabel("Password", { exact: true }).fill(password);
-  await createAccount.getByLabel("Thesis access").selectOption(role);
+  await createAccount.getByLabel("Thesis role").selectOption(thesisRole);
+  await createAccount.getByLabel("Permissions").selectOption(permissions);
   await createAccount.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Account created.", { exact: true })).toBeVisible();
 }
@@ -35,6 +42,41 @@ async function addAdvisor(page: Page, studentId: string, advisorName: string) {
   await expect(page.getByRole("button", { name: `Remove ${advisorName}`, exact: true })).toBeVisible();
 }
 
+test("a read-only supervisor can receive and review a thesis without editing or managing it", async ({ page, browser, baseURL }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const name = `Supervisor ${suffix}`;
+  const password = `supervisor-login-${suffix}`;
+  const student = `Read-only thesis ${suffix}`;
+  await signIn(page, "Advisor", "e2e-password-long");
+  await createAccountWithRights(page, name, password, "readonly", "supervisor");
+  const account = page.locator("details", { has: page.getByText(`${name} · Supervisor · Read only`, { exact: true }) });
+  await account.locator(":scope > summary").click();
+  await expect(account.getByLabel("Thesis role")).toHaveValue("supervisor");
+  await expect(account.getByLabel("Permissions")).toHaveValue("readonly");
+  const studentId = await createThesis(page, student);
+  await page.goto(`/access?studentId=${studentId}`);
+  await page.locator("summary", { hasText: "Transfer supervision" }).click();
+  await page.getByLabel("New supervisor").selectOption({ label: name });
+  await page.getByRole("button", { name: "Transfer supervision" }).click();
+  await expect(page.getByText("Supervision transferred.", { exact: true })).toBeVisible();
+  const reader = await browser.newPage({ baseURL });
+  try {
+    await signIn(reader, name, password);
+    const row = reader.locator("[data-student-row]", { hasText: student });
+    await expect(row).toContainText(" · Supervisor");
+    await row.click();
+    const panel = reader.locator("#selectedStudentPanel");
+    await expect(panel).toContainText("Read-only");
+    await expect(panel).not.toContainText("Edit details");
+    await expect(panel).not.toContainText("Record actions");
+    await expect(reader.getByRole("link", { name: "Manage access", includeHidden: true })).toHaveCount(0);
+    expect((await reader.request.get("/access")).status()).toBe(403);
+    expect((await reader.request.get("/students/new")).status()).toBe(403);
+  } finally {
+    await reader.close();
+  }
+});
+
 test("a read-only advisor changes their username and signs back in with the same thesis access", async ({ page, browser, baseURL }) => {
   const suffix = randomUUID().slice(0, 8);
   const oldName = `Reader ${suffix}`;
@@ -42,7 +84,7 @@ test("a read-only advisor changes their username and signs back in with the same
   const student = `Assigned thesis ${suffix}`;
   const password = `reader-login-test-${suffix}`;
   await signIn(page, "Advisor", "e2e-password-long");
-  await createAdvisor(page, oldName, password, "readonly");
+  await createAccountWithRights(page, oldName, password, "readonly");
   const studentId = await createThesis(page, student);
   await addAdvisor(page, studentId, oldName);
 
@@ -79,7 +121,7 @@ test("a supervisor grants and withdraws thesis access from a signed-in advisor",
   const studentName = `Team student ${suffix}`;
   const password = `team-access-test-${suffix}`;
   await signIn(page, "Advisor", "e2e-password-long");
-  await createAdvisor(page, advisorName, password);
+  await createAccountWithRights(page, advisorName, password);
 
   const advisor = await browser.newPage({ baseURL });
   try {
@@ -126,7 +168,7 @@ test("an administrator can delete a disabled advisor and replace their login wit
   const password = `previous-account-${suffix}`;
   const replacementPassword = `replacement-account-${suffix}`;
   await signIn(page, "Advisor", "e2e-password-long");
-  await createAdvisor(page, name, password);
+  await createAccountWithRights(page, name, password);
   const studentId = await createThesis(page, student);
   await addAdvisor(page, studentId, name);
   const advisor = await browser.newPage({ baseURL });
@@ -134,18 +176,20 @@ test("an administrator can delete a disabled advisor and replace their login wit
     await signIn(advisor, name, password);
     await expect(advisor.locator("[data-student-row]", { hasText: student })).toBeVisible();
 
-    const activeAccount = page.locator("details", { has: page.getByText(`${name} · Advisor`, { exact: true }) });
+    const activeAccount = page.locator("details", { has: page.getByText(`${name} · Advisor · Read and edit`, { exact: true }) });
     await activeAccount.locator(":scope > summary").click();
     await activeAccount.locator("summary", { hasText: /^Disable account$/ }).click();
     await activeAccount.getByRole("button", { name: "Disable account" }).click();
-    const disabledAccount = page.locator("details", { has: page.getByText(`${name} · Disabled`, { exact: true }) });
+    const disabledAccount = page.locator("details", {
+      has: page.getByText(`${name} · Disabled · Advisor · Read and edit`, { exact: true }),
+    });
     await disabledAccount.locator(":scope > summary").click();
     await disabledAccount.locator("summary", { hasText: /^Delete account$/ }).click();
     await disabledAccount.getByRole("button", { name: "Permanently delete account" }).click();
     await expect(page.getByText("Account permanently deleted.", { exact: true })).toBeVisible();
     await expect(disabledAccount).toHaveCount(0);
 
-    await createAdvisor(page, name, replacementPassword);
+    await createAccountWithRights(page, name, replacementPassword);
     await advisor.reload();
     await expect(advisor).toHaveURL(/\/login$/);
     await advisor.getByLabel("Name", { exact: true }).fill(name);

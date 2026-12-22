@@ -112,7 +112,7 @@ export async function updateManagedAccount(
     .prepare(
       `UPDATE app_users SET name = ?5, role = ?6, is_admin = ?7, can_supervise = ?8,
     session_version = session_version + 1 WHERE id = ?3 AND session_version = ?4 AND ${admin}
-    AND (?7 = 1 OR ${lastAdminGuard}) AND ((?8 = 1 AND ?6 = 'editor') OR ${hasNoTheses})
+    AND (?7 = 1 OR ${lastAdminGuard}) AND (?8 = 1 OR ${hasNoTheses})
     AND ${usernameDirectorySql} = ?9 RETURNING id`,
     )
     .bind(
@@ -213,7 +213,7 @@ export async function assignUnownedTheses(
         SELECT 1 FROM thesis_assignments a WHERE a.student_id = s.id AND a.assignment_role = 'supervisor'))
     INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
     SELECT id, ?3, 'supervisor' FROM eligible WHERE (SELECT COUNT(*) FROM eligible) = json_array_length(?4)
-    AND ${admin} AND EXISTS (SELECT 1 FROM app_users WHERE id = ?3 AND can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL)
+    AND ${admin} AND EXISTS (SELECT 1 FROM app_users WHERE id = ?3 AND can_supervise = 1 AND disabled_at IS NULL)
     RETURNING student_id`,
     )
     .bind(actor.id, actor.sessionVersion, supervisorId, JSON.stringify(studentIds))
@@ -235,7 +235,7 @@ export async function getSupervisionOptions(db: D1Database, user: SessionUser, s
          EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1 AND assignment_role = 'advisor') AS is_advisor
        FROM app_users u
        JOIN thesis_assignments lead ON lead.student_id = ?3 AND lead.assignment_role = 'supervisor'
-       WHERE ${admin} AND u.can_supervise = 1 AND u.role = 'editor' AND u.disabled_at IS NULL
+       WHERE ${admin} AND u.can_supervise = 1 AND u.disabled_at IS NULL
        AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1)
        AND (lead.user_id = ?1 OR u.id IN (?1, lead.user_id)) ORDER BY u.name, u.id`,
     )
@@ -272,7 +272,7 @@ export async function transferSupervision(
 ): Promise<boolean> {
   if (currentLead === nextLead) return false;
   const promoteSelf = keepPreviousAsAdvisor && actor.id === nextLead;
-  const allowed = `${admin} AND EXISTS (SELECT 1 FROM app_users WHERE id = ?5 AND can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL)`;
+  const allowed = `${admin} AND EXISTS (SELECT 1 FROM app_users WHERE id = ?5 AND can_supervise = 1 AND disabled_at IS NULL)`;
   const expectedLead = "student_id = ?3 AND user_id = ?4 AND assignment_role = 'supervisor'";
   const args = [actor.id, actor.sessionVersion, studentId, currentLead, nextLead] as const;
   const eligible = `EXISTS (SELECT 1 FROM thesis_assignments WHERE ${expectedLead}) AND ${allowed}`;

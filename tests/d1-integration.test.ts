@@ -13,6 +13,7 @@ import { correctMySupervision, createManagedAccount, updateManagedAccount } from
 import { deleteAppSecret, getAppSecret, upsertAppSecret } from "../src/app-settings/store";
 import {
   archiveStudent,
+  canManageStudent,
   createMeetingLog,
   createMeetingLogWithNextMeeting,
   createPhaseAuditEntry,
@@ -87,6 +88,14 @@ describe("D1-backed db helpers", () => {
     expect(await roles()).toEqual(["advisor", "supervisor", "advisor"]);
     expect(await correctMySupervision(db, admin, 1, 2, 1)).toBe(true);
     expect(await roles()).toEqual(["supervisor", "advisor", "advisor"]);
+    await runStatement(db, "UPDATE app_users SET role = 'readonly' WHERE id = 2");
+    expect(await correctMySupervision(db, admin, 1, 1, 2)).toBe(true);
+    expect(await getStudentById(db, 1, { userId: 2 })).toMatchObject({ name: "Student" });
+    expect(await canManageStudent(db, 1, 2)).toBe(false);
+    await expect(archiveStudent(db, 1, "2026-12-22", 2)).rejects.toThrow();
+    expect(await getStudentById(db, 1, { userId: 2 })).toMatchObject({ archivedAt: null });
+    await expect(runStatement(db, "UPDATE app_users SET can_supervise = 0 WHERE id = 2")).rejects.toThrow();
+    await expect(runStatement(db, "UPDATE app_users SET disabled_at = '2026-12-22' WHERE id = 2")).rejects.toThrow();
   });
 
   it("reads aggregated student data from a local D1 binding", async () => {
