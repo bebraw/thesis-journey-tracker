@@ -56,7 +56,11 @@ function disclosure(label: string, content: string, attrs = ""): string {
 function renderMyRole(student: Student, team: SupervisionOptions, hiddenReturn: string): string {
   const { current, replacements, isSupervisor } = team;
   const role = renderView('<p class="mb-2 text-sm font-medium" &children="label"></p>', {
-    label: isSupervisor ? "Your role: Supervisor" : `Your role: Advisor · Supervisor: ${current.name}`,
+    label: isSupervisor
+      ? team.isAdvisor
+        ? "Your roles: Supervisor and advisor"
+        : "Your role: Supervisor"
+      : `Your role: Advisor · Supervisor: ${current.name}`,
   });
   if (!replacements.length) {
     return (

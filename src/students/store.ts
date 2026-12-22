@@ -7,7 +7,7 @@ export type PhaseId = "research_plan" | "researching" | "editing" | "submitted";
 export type DegreeId = "bsc" | "msc" | "dsc";
 
 export interface Student {
-  viewerRole?: "supervisor" | "advisor";
+  viewerRole?: "supervisor" | "advisor" | "both";
   id: number;
   name: string;
   email: string | null;
@@ -114,7 +114,12 @@ export function prepareListStudents(db: D1Database, options: StudentQueryOptions
     .prepare(
       `SELECT
          s.*,
-         ${viewerId !== undefined ? "(SELECT assignment_role FROM thesis_assignments WHERE student_id = s.id AND user_id = ?) AS viewer_role," : ""}
+         ${
+           viewerId !== undefined
+             ? `(SELECT CASE WHEN COUNT(*) = 2 THEN 'both' ELSE MAX(assignment_role) END
+           FROM thesis_assignments WHERE student_id = s.id AND user_id = ?) AS viewer_role,`
+             : ""
+         }
          COUNT(ml.id) AS log_count,
          MAX(ml.happened_at) AS last_log_at
        FROM students s

@@ -15,6 +15,32 @@ function applyAllMigrations(db: DatabaseSync) {
 }
 
 describe("schema migrations", () => {
+  it("preserves existing teams while allowing the supervisor to advise the same student", () => {
+    const db = new DatabaseSync(":memory:");
+    const migration = "0012_dual_thesis_roles.sql";
+    for (const name of MIGRATION_FILES.filter((name) => name < migration)) {
+      db.exec(readFileSync(join(MIGRATIONS_DIR, name), "utf8"));
+    }
+    db.exec(`
+      INSERT INTO app_users (id,name,role,password_hash,can_supervise) VALUES (1,'Lead','editor','hash',1),(2,'Reader','readonly','hash',0);
+      INSERT INTO students (id,name,current_phase) VALUES (1,'Student','editing');
+      INSERT INTO thesis_assignments VALUES (1,1,'supervisor'),(1,2,'advisor');
+    `);
+    const team = () => db.prepare("SELECT * FROM thesis_assignments ORDER BY user_id, assignment_role").all();
+    const before = team();
+    db.exec(readFileSync(join(MIGRATIONS_DIR, migration), "utf8"));
+    expect(team()).toEqual(before);
+    db.exec("INSERT INTO thesis_assignments VALUES (1,1,'advisor')");
+    expect(() => db.exec("INSERT INTO thesis_assignments VALUES (1,1,'advisor')")).toThrow();
+    expect(() => db.exec("INSERT INTO thesis_assignments VALUES (1,2,'supervisor')")).toThrow();
+    expect(() => db.exec("UPDATE app_users SET can_supervise=0 WHERE id=1")).toThrow();
+    db.exec("UPDATE app_users SET disabled_at='2026-12-01' WHERE id=2");
+    expect(team()).toHaveLength(2);
+    db.exec("DELETE FROM students WHERE id=1");
+    expect(team()).toEqual([]);
+    db.close();
+  });
+
   it("removes retired Google Calendar settings while preserving dashboard settings and meetings", () => {
     const db = new DatabaseSync(":memory:");
     const cleanupMigration = "0006_remove_google_calendar_settings.sql";

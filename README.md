@@ -47,6 +47,7 @@ The project is intentionally small and server-rendered, with a focused workflow 
 ## What You Can Do With It
 
 - As a supervisor, add students with degree type, thesis topic, and timeline information. Assign or remove existing advisors from each thesis in **Manage access**.
+- If you also advise a thesis you supervise, open **Record actions → Manage advisors**, select your own name under **Advisor to add**, and choose **Add advisor**. Separate people are recommended. If an administrator later transfers supervision, you keep your advisor assignment. Removing yourself from the advisor list leaves supervision unchanged.
 - If you have supervision rights, the student list shows your role on each thesis (**Supervisor** or **Advisor**) beside the degree.
 - As an administrator, open **Edit details** (**Student details** for archived records) to check your role. To stay on a thesis as an advisor, select the correct supervisor and choose **Change my role to advisor**. If no replacement is available, grant the correct account supervision rights in **Manage access** first. **Make me supervisor** also keeps the previous supervisor as an advisor.
 - As an administrator, create accounts, change rights, reset passwords, and disable or permanently remove accounts in **Manage access**. Transfer a departing supervisor’s theses first.

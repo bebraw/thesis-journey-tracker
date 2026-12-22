@@ -59,14 +59,16 @@ export async function resolveImportAssignments(
       team = [{ userId: legacyOwner.id, name: legacyOwner.backup_name, role: "supervisor" }];
     }
     const assignments: ExportedAssignment[] = [];
-    const assigned = new Set<number>();
+    const assigned = new Map<number, number>();
     for (const assignment of team) {
       const account = (mapping ?? accounts).get(assignment.userId);
       if (!account || (!mapping && account.backup_name !== assignment.name) || (assignment.role === "supervisor" && !account.supervisor)) {
         return `Thesis ${bundles.length + 1} references an unavailable ${assignment.role} account. Check the account ID, exact backup name, and permissions before importing.`;
       }
-      if (assigned.has(account.id)) return `Choose different local accounts for the members of thesis ${bundles.length + 1}.`;
-      assigned.add(account.id);
+      const sourceId = assigned.get(account.id);
+      if (sourceId !== undefined && sourceId !== assignment.userId)
+        return `Choose different local accounts for the members of thesis ${bundles.length + 1}.`;
+      assigned.set(account.id, assignment.userId);
       assignments.push({ userId: account.id, name: account.backup_name, role: assignment.role });
     }
     bundles.push({ ...bundle, assignments });

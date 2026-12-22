@@ -170,15 +170,19 @@ function parseImportedStudent(value: unknown, schemaVersion: number): ImportedSt
 function parseAssignments(value: unknown): ExportedAssignment[] | null {
   if (!Array.isArray(value)) return null;
   const assignments: ExportedAssignment[] = [];
-  const userIds = new Set<number>();
+  const advisorIds = new Set<number>();
   let hasSupervisor = false;
   for (const entry of value) {
     if (!isRecord(entry) || typeof entry.name !== "string" || !entry.name.trim()) return null;
     if (typeof entry.userId !== "number" || !Number.isSafeInteger(entry.userId) || entry.userId < 1) return null;
     if (entry.role !== "supervisor" && entry.role !== "advisor") return null;
-    if (userIds.has(entry.userId) || (entry.role === "supervisor" && hasSupervisor)) return null;
-    hasSupervisor ||= entry.role === "supervisor";
-    userIds.add(entry.userId);
+    if (entry.role === "supervisor") {
+      if (hasSupervisor) return null;
+      hasSupervisor = true;
+    } else {
+      if (advisorIds.has(entry.userId)) return null;
+      advisorIds.add(entry.userId);
+    }
     assignments.push({ userId: entry.userId, name: entry.name, role: entry.role });
   }
   return assignments.length === 0 || hasSupervisor ? assignments : null;

@@ -124,6 +124,7 @@ describe("data import and export", () => {
   it("requires an exact account identity and restores team memberships without changing account permissions", async () => {
     const { handleExportJson, handleImportJson } = await import("./transfer");
     const advisorId = env.DB.seedRow("app_users", { name: "Reader", role: "readonly", password_hash: "source" });
+    env.DB.seedRow("thesis_assignments", { student_id: 1, user_id: 1, assignment_role: "advisor" });
     env.DB.seedRow("thesis_assignments", { student_id: 1, user_id: advisorId, assignment_role: "advisor" });
     const exported = await (await handleExportJson(env)).text();
     const target = { ...env, DB: new MockD1Database(), REPLACE_IMPORT_ENABLED: "1" };
@@ -158,7 +159,10 @@ describe("data import and export", () => {
     rename.run("Senior reader", advisorId);
     target.DB.seedRow("app_users", { id: 72, name: "Reader", role: "readonly", password_hash: "later" });
     expect((await restore()).headers.get("location")).toContain("/data-tools?notice=");
-    expect(target.DB.sqlite.prepare("SELECT student_id,user_id,assignment_role FROM thesis_assignments ORDER BY user_id").all()).toEqual([
+    expect(
+      target.DB.sqlite.prepare("SELECT student_id,user_id,assignment_role FROM thesis_assignments ORDER BY user_id,assignment_role").all(),
+    ).toEqual([
+      { student_id: 2, user_id: 1, assignment_role: "advisor" },
       { student_id: 2, user_id: 1, assignment_role: "supervisor" },
       { student_id: 2, user_id: advisorId, assignment_role: "advisor" },
     ]);

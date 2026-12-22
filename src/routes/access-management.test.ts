@@ -48,6 +48,24 @@ describe("managing access", () => {
     expect((await post(lead, "disable-account", { accountId: "3", version: "1" })).status).toBe(403);
   });
 
+  it("lets a supervisor add and remove their advisor role independently and retain it after transfer", async () => {
+    const self = { studentId: "1", accountId: "2" };
+    expect(await (await get(lead, 1)).text()).toContain("Lead (supervisor)");
+    expect(saved(await post(lead, "add-advisor", self))).toBe(true);
+    expect(saved(await post(lead, "add-advisor", self))).toBe(false);
+    const team = await (await get(lead, 1)).text();
+    expect(team).toContain("Remove Lead");
+    expect(team).not.toContain("Lead (supervisor)");
+    expect(saved(await post(lead, "remove-advisor", self))).toBe(true);
+    expect(saved(await post(lead, "add-advisor", self))).toBe(true);
+    expect(saved(await post(admin, "transfer", { studentId: "1", previousLead: "2", accountId: "4" }))).toBe(true);
+    expect(db.sqlite.prepare("SELECT user_id, assignment_role FROM thesis_assignments WHERE student_id=1 ORDER BY user_id").all()).toEqual([
+      { user_id: 2, assignment_role: "advisor" },
+      { user_id: 4, assignment_role: "supervisor" },
+    ]);
+    expect((await get(lead, 1)).status).toBe(404);
+  });
+
   it("rechecks lead eligibility, preserves the old team on stale transfers, and handles promotion of a current advisor", async () => {
     expect(saved(await post(admin, "assign-unowned", { accountId: "3", studentId: "4" }))).toBe(false);
     const staleSelection = new URLSearchParams([

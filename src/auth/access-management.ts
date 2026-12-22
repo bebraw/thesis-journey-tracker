@@ -63,6 +63,7 @@ export async function getAdvisorChoices(db: D1Database, user: SessionUser, stude
       .prepare(
         `SELECT u.id, u.name, assignment.assignment_role
     FROM app_users u LEFT JOIN thesis_assignments assignment ON assignment.user_id = u.id AND assignment.student_id = ?3
+      AND assignment.assignment_role = 'advisor'
     WHERE u.disabled_at IS NULL AND ${managesThesis("?3")} ORDER BY u.name, u.id`,
       )
       .bind(user.id, user.sessionVersion, studentId)
@@ -191,7 +192,7 @@ export async function changeAdvisor(
     ? `INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
        SELECT ?3, id, 'advisor' FROM app_users WHERE id = ?4 AND disabled_at IS NULL AND ${allowed}
        AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND assignment_role = 'supervisor')
-       ON CONFLICT(student_id, user_id) DO NOTHING RETURNING user_id`
+       ON CONFLICT(student_id, user_id, assignment_role) DO NOTHING RETURNING user_id`
     : `DELETE FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?4 AND assignment_role = 'advisor'
        AND ${allowed} RETURNING user_id`;
   const result = await db.prepare(sql).bind(actor.id, actor.sessionVersion, studentId, advisorId).run();
@@ -224,22 +225,30 @@ export interface SupervisionOptions {
   current: AccountChoice;
   replacements: AccountChoice[];
   isSupervisor: boolean;
+  isAdvisor: boolean;
 }
 
 export async function getSupervisionOptions(db: D1Database, user: SessionUser, studentId: number): Promise<SupervisionOptions | null> {
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.name, lead.user_id AS lead_id FROM app_users u
+      `SELECT u.id, u.name, lead.user_id AS lead_id,
+         EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1 AND assignment_role = 'advisor') AS is_advisor
+       FROM app_users u
        JOIN thesis_assignments lead ON lead.student_id = ?3 AND lead.assignment_role = 'supervisor'
-       JOIN thesis_assignments mine ON mine.student_id = ?3 AND mine.user_id = ?1
        WHERE ${admin} AND u.can_supervise = 1 AND u.role = 'editor' AND u.disabled_at IS NULL
+       AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1)
        AND (lead.user_id = ?1 OR u.id IN (?1, lead.user_id)) ORDER BY u.name, u.id`,
     )
     .bind(user.id, user.sessionVersion, studentId)
-    .all<AccountChoice & { lead_id: number }>();
+    .all<AccountChoice & { lead_id: number; is_advisor: number }>();
   const current = results.find((row) => row.id === row.lead_id);
   if (!current) return null;
-  return { current, replacements: results.filter((row) => row.id !== current.id), isSupervisor: current.id === user.id };
+  return {
+    current,
+    replacements: results.filter((row) => row.id !== current.id),
+    isSupervisor: current.id === user.id,
+    isAdvisor: current.is_advisor === 1,
+  };
 }
 
 export async function correctMySupervision(
@@ -250,24 +259,7 @@ export async function correctMySupervision(
   nextLead: number,
 ): Promise<boolean> {
   if (currentLead === nextLead || (actor.id !== currentLead && actor.id !== nextLead)) return false;
-  // Demote first to satisfy the unique supervisor index. Both assignments change in one statement.
-  const result = await db
-    .prepare(
-      `INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
-       SELECT ?3, person, new_role FROM (
-         SELECT ?4 AS person, 'advisor' AS new_role UNION ALL SELECT ?5, 'supervisor'
-       )
-       WHERE ${admin}
-         AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?1)
-         AND EXISTS (SELECT 1 FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?4 AND assignment_role = 'supervisor')
-         AND EXISTS (SELECT 1 FROM app_users WHERE id = ?5 AND can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL)
-       ORDER BY new_role
-       ON CONFLICT(student_id, user_id) DO UPDATE SET assignment_role = excluded.assignment_role
-       RETURNING user_id`,
-    )
-    .bind(actor.id, actor.sessionVersion, studentId, currentLead, nextLead)
-    .run();
-  return result.results?.length === 2;
+  return transferSupervision(db, actor, studentId, currentLead, nextLead, true);
 }
 
 export async function transferSupervision(
@@ -276,20 +268,44 @@ export async function transferSupervision(
   studentId: number,
   currentLead: number,
   nextLead: number,
+  keepPreviousAsAdvisor = false,
 ): Promise<boolean> {
   if (currentLead === nextLead) return false;
+  const promoteSelf = keepPreviousAsAdvisor && actor.id === nextLead;
   const allowed = `${admin} AND EXISTS (SELECT 1 FROM app_users WHERE id = ?5 AND can_supervise = 1 AND role = 'editor' AND disabled_at IS NULL)`;
   const expectedLead = "student_id = ?3 AND user_id = ?4 AND assignment_role = 'supervisor'";
   const args = [actor.id, actor.sessionVersion, studentId, currentLead, nextLead] as const;
-  // A current advisor can become the lead. Both steps see the same ownership in the D1 batch.
-  const results = await db.batch([
-    db
-      .prepare(
-        `DELETE FROM thesis_assignments WHERE student_id = ?3 AND user_id = ?5 AND assignment_role = 'advisor'
-      AND EXISTS (SELECT 1 FROM thesis_assignments WHERE ${expectedLead}) AND ${allowed}`,
-      )
-      .bind(...args),
-    db.prepare(`UPDATE thesis_assignments SET user_id = ?5 WHERE ${expectedLead} AND ${allowed} RETURNING student_id`).bind(...args),
-  ]);
-  return Boolean(results[1]?.results?.length);
+  const eligible = `EXISTS (SELECT 1 FROM thesis_assignments WHERE ${expectedLead}) AND ${allowed}`;
+  const incomingAdvisor = "student_id = ?3 AND user_id = ?5 AND assignment_role = 'advisor'";
+  const statements = [];
+  if (keepPreviousAsAdvisor) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO thesis_assignments (student_id, user_id, assignment_role)
+       SELECT ?3, ?4, 'advisor' WHERE ${eligible}
+       ${promoteSelf ? `AND EXISTS (SELECT 1 FROM thesis_assignments WHERE ${incomingAdvisor})` : ""}
+       ON CONFLICT(student_id, user_id, assignment_role) DO NOTHING`,
+        )
+        .bind(...args),
+    );
+  }
+  if (promoteSelf) {
+    // Only an existing advisor can promote themselves. The unique lead index replaces the old supervisor row.
+    statements.push(
+      db
+        .prepare(
+          `UPDATE OR REPLACE thesis_assignments SET assignment_role = 'supervisor'
+       WHERE ${incomingAdvisor} AND ${eligible} RETURNING student_id`,
+        )
+        .bind(...args),
+    );
+  } else {
+    statements.push(
+      db.prepare(`DELETE FROM thesis_assignments WHERE ${incomingAdvisor} AND ${eligible}`).bind(...args),
+      db.prepare(`UPDATE thesis_assignments SET user_id = ?5 WHERE ${expectedLead} AND ${allowed} RETURNING student_id`).bind(...args),
+    );
+  }
+  const results = await db.batch(statements);
+  return Boolean(results.at(-1)?.results?.length);
 }

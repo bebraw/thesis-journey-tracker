@@ -299,6 +299,9 @@ describe("multi-user access control", () => {
       expect(panel).toContain("Change my role to advisor");
       expect(panel).toContain("New lead");
     }
+    env.DB.seedRow("thesis_assignments", { student_id: 1, user_id: 1, assignment_role: "advisor" });
+    expect(await visit("/?selected=1")).toContain(" · Supervisor and advisor");
+    expect(await visit("/partials/student/1")).toContain("Your roles: Supervisor and advisor");
     const response = await fetchHandler(
       sameOriginRequest("http://localhost/access", {
         method: "POST",

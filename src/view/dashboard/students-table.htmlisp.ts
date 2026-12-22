@@ -124,7 +124,9 @@ function prepareStudentRows(
     const statusId = meetingStatusId(student);
     const targetSubmissionDate = getTargetSubmissionDate(student);
     const degreeLabel = getDegreeLabel(student.degreeType, DEGREE_TYPES);
-    const roleLabel = student.viewerRole === "supervisor" ? "Supervisor" : student.viewerRole === "advisor" ? "Advisor" : "";
+    const roleLabel = student.viewerRole
+      ? { supervisor: "Supervisor", advisor: "Advisor", both: "Supervisor and advisor" }[student.viewerRole]
+      : "";
     const phaseLabel = phaseLabelMap.get(student.currentPhase) || getPhaseLabel(student.currentPhase, PHASES);
     const isSelected = selectedStudent ? selectedStudent.id === student.id : false;
     const summaryHtml = renderView(

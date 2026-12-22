@@ -206,8 +206,15 @@ function teamSection(
         .join("");
       sections.push(renderSectionHeader({ title: "Advisors", headingLevel: 4 }));
       sections.push(remove || text("No advisors assigned."));
-      if (advisors.available.length)
-        sections.push(post("add-advisor", accountSelect("Advisor to add", advisors.available), "Add advisor", { studentId: thesis.id }));
+      if (advisors.available.length) {
+        const choices = advisors.available.map((account) =>
+          account.id === thesis.supervisor_id ? { ...account, name: `${account.name} (supervisor)` } : account,
+        );
+        sections.push(post("add-advisor", accountSelect("Advisor to add", choices), "Add advisor", { studentId: thesis.id }));
+        if (choices.some((account) => account.id === thesis.supervisor_id)) {
+          sections.push(text("The supervisor can also be an advisor. Separate roles are recommended."));
+        }
+      }
     }
     if (isAdmin) {
       const others = supervisors.filter((account) => account.id !== thesis.supervisor_id);
@@ -219,7 +226,9 @@ function teamSection(
               ? post(
                   "transfer",
                   accountSelect("New supervisor", others) +
-                    text("The previous supervisor loses access through this assignment. Other advisors stay assigned."),
+                    text(
+                      "The previous supervisor keeps access only if also listed as an advisor. The new supervisor leaves the advisor list.",
+                    ),
                   "Transfer supervision",
                   { studentId: thesis.id, previousLead: thesis.supervisor_id },
                 )
