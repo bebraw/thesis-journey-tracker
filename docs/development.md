@@ -47,7 +47,7 @@ This uses Wrangler's local platform proxy and applies the checked-in migrations 
 
 TypeScript 7 runs the type check; the canonical `typescript` package remains the TypeScript 6 compatibility build for tools that import its compiler API.
 
-Wrangler is pinned to `4.158.0`. The Tailwind CLI's Parcel watcher is overridden to `2.6.0`, which replaces its vulnerable Micromatch/Braces dependency. Keep that override until Tailwind updates its own pinned watcher; recheck the full dependency audit and browser workflow when changing either toolchain.
+Wrangler is pinned to `4.177.0`. The Tailwind CLI's Parcel watcher is overridden to `2.6.0`, which replaces its vulnerable Micromatch/Braces dependency. Keep that override until Tailwind updates its own pinned watcher; recheck the full dependency audit and browser workflow when changing either toolchain.
 
 ## Local CI
 
