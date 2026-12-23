@@ -121,6 +121,7 @@ function applySortFromLocation() {
   var sortDirection = url.searchParams.get("dir") === "desc" ? "desc" : "asc";
   var isKnownSortKey =
     sortKey === "student" ||
+    sortKey === "topic" ||
     sortKey === "degree" ||
     sortKey === "phase" ||
     sortKey === "target" ||
@@ -198,6 +199,10 @@ function compareRowsByKey(a, b, key, direction) {
     return direction === "asc" ? nameComparison : nameComparison * -1;
   }
 
+  if (key === "topic") {
+    var topicComparison = compareText(a.getAttribute("data-topic"), b.getAttribute("data-topic"));
+    return direction === "asc" ? topicComparison : topicComparison * -1;
+  }
   if (key === "degree") {
     var degreeComparison = compareText(a.getAttribute("data-degree-label"), b.getAttribute("data-degree-label"));
     return direction === "asc" ? degreeComparison : degreeComparison * -1;

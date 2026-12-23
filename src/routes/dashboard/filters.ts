@@ -4,7 +4,7 @@ import { readFormData } from "../../http/request-body";
 const DEFAULT_DASHBOARD_SORT_KEY = "nextMeeting";
 const DEFAULT_DASHBOARD_SORT_DIRECTION: DashboardFilters["sortDirection"] = "asc";
 const DEFAULT_DASHBOARD_VIEW_MODE: DashboardFilters["viewMode"] = "list";
-const DASHBOARD_SORT_KEYS = new Set(["student", "degree", "phase", "target", "nextMeeting", "archived", "logs"]);
+const DASHBOARD_SORT_KEYS = new Set(["student", "topic", "degree", "phase", "target", "nextMeeting", "archived", "logs"]);
 
 export function getDashboardFilters(searchParams: URLSearchParams): DashboardFilters {
   const scope: DashboardFilters["scope"] = searchParams.get("scope") === "archived" ? "archived" : "active";

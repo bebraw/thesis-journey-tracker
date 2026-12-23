@@ -34,7 +34,7 @@ const DEFAULT_FILTERS: DashboardFilters = {
 };
 
 describe("students table", () => {
-  it("shows the thesis topic in both desktop and mobile student summaries when available", () => {
+  it("shows a sortable thesis topic column and keeps topics in mobile summaries", () => {
     const html = renderStudentsTable(
       [buildStudent({ thesisTopic: "AI & Design" }), buildStudent({ id: 2, thesisTopic: null })],
       null,
@@ -46,7 +46,11 @@ describe("students table", () => {
       "",
     );
 
-    expect(html.match(/>AI &amp; Design<\/span>/g)).toHaveLength(2);
+    expect(html).toContain('data-sort-key="topic"');
+    expect(html).toContain(">Thesis topic</span>");
+    expect(html).toMatch(/<\/td>\s*<td[^>]*>AI &amp; Design<\/td>/);
+    expect(html).toContain(">—</td>");
+    expect(html.match(/>AI &amp; Design<\/span>/g)).toHaveLength(1);
     expect(html).not.toContain(">null</span>");
   });
 

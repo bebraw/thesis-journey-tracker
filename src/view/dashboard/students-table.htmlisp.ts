@@ -53,6 +53,8 @@ interface PreparedStudentRow {
   dataArchivedAt: string;
   dataLogCount: string;
   summaryHtml: unknown;
+  topic: string;
+  hasTopic: boolean;
   degreeLabel: string;
   phaseLabel: string;
   targetDate: string;
@@ -133,15 +135,12 @@ function prepareStudentRows(
       `<div class="min-w-0">
         <a &class="linkClass" &href="href" data-inline-select="1" &data-student-id="studentIdAttr" &children="name"></a>
         <span class="mt-0.5 block text-xs text-app-text-muted dark:text-app-text-muted-dark" &children="summaryLabel"></span>
-        <span &visibleIf="hasTopic" class="mt-0.5 block text-xs [overflow-wrap:anywhere]" &children="topic"></span>
       </div>`,
       {
         linkClass: `block text-sm leading-5 font-medium ${TEXT_LINK}`,
         href: buildDashboardHref(filters, student.id),
         studentIdAttr: String(student.id),
         name: student.name,
-        hasTopic: Boolean(student.thesisTopic?.trim()),
-        topic: student.thesisTopic || "",
         summaryLabel: roleLabel ? `${degreeLabel} · ${roleLabel}` : degreeLabel,
       },
     );
@@ -167,6 +166,8 @@ function prepareStudentRows(
       dataArchivedAt: student.archivedAt || "",
       dataLogCount: String(student.logCount),
       summaryHtml: raw(summaryHtml),
+      topic: student.thesisTopic?.trim() || "—",
+      hasTopic: Boolean(student.thesisTopic?.trim()),
       degreeLabel,
       phaseLabel,
       targetDate: targetSubmissionDate || "Not set",
@@ -236,11 +237,13 @@ export function renderStudentsTable(
   const sortHeaders: PreparedSortHeader[] = isArchivedScope
     ? [
         { key: "student", label: "Student" },
+        { key: "topic", label: "Thesis topic" },
         { key: "phase", label: "Last phase" },
         { key: "archived", label: "Archived (local)" },
       ]
     : [
         { key: "student", label: "Student" },
+        { key: "topic", label: "Thesis topic" },
         { key: "phase", label: "Phase" },
         { key: "nextMeeting", label: "Next meeting" },
         { key: "target", label: "Target" },
@@ -389,7 +392,10 @@ export function renderStudentsTable(
                   &aria-selected="row.selectedAttr"
                   tabindex="0"
                 >
-                  <div class="min-w-0"><fragment &children="row.summaryHtml"></fragment></div>
+                  <div class="min-w-0">
+                    <fragment &children="row.summaryHtml"></fragment>
+                    <span &visibleIf="row.hasTopic" class="mt-0.5 block text-xs [overflow-wrap:anywhere]" &children="row.topic"></span>
+                  </div>
                   <p class="min-w-0 text-xs" &children="row.phaseLabel"></p>
                   <div class="min-w-0 text-xs">
                     <p &visibleIf="showActiveColumns" &class="row.meetingTextClass" &title="row.nextMeetingTitle" &children="row.nextMeetingText"></p>
@@ -446,6 +452,7 @@ export function renderStudentsTable(
                       tabindex="0"
                     >
                       <td &class="studentCellClass"><fragment &children="row.summaryHtml"></fragment></td>
+                      <td &class="cellClass" &children="row.topic"></td>
                       <td &class="cellClass" &children="row.phaseLabel"></td>
                       <fragment &visibleIf="showActiveColumns">
                         <td &class="cellClass">
@@ -513,7 +520,7 @@ export function renderStudentsTable(
       showEmptyRow: studentRows.length === 0,
       showActiveColumns: !isArchivedScope,
       showArchivedColumn: isArchivedScope,
-      emptyColumnCount: isArchivedScope ? "3" : "4",
+      emptyColumnCount: String(sortHeaders.length),
       emptyStateText: isArchivedScope ? "No archived students." : "No students yet.",
       studentRows,
       ganttHtml: raw(ganttHtml),
