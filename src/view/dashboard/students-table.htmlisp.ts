@@ -133,12 +133,15 @@ function prepareStudentRows(
       `<div class="min-w-0">
         <a &class="linkClass" &href="href" data-inline-select="1" &data-student-id="studentIdAttr" &children="name"></a>
         <span class="mt-0.5 block text-xs text-app-text-muted dark:text-app-text-muted-dark" &children="summaryLabel"></span>
+        <span &visibleIf="hasTopic" class="mt-0.5 block text-xs [overflow-wrap:anywhere]" &children="topic"></span>
       </div>`,
       {
         linkClass: `block text-sm leading-5 font-medium ${TEXT_LINK}`,
         href: buildDashboardHref(filters, student.id),
         studentIdAttr: String(student.id),
         name: student.name,
+        hasTopic: Boolean(student.thesisTopic?.trim()),
+        topic: student.thesisTopic || "",
         summaryLabel: roleLabel ? `${degreeLabel} · ${roleLabel}` : degreeLabel,
       },
     );

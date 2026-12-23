@@ -18,7 +18,7 @@ The project is intentionally small and server-rendered, with a focused workflow 
   <tr>
     <td>
       <strong>Dashboard overview</strong><br />
-      Switch between list, phase, and Gantt views, scan upcoming supervision work, and keep the selected student workspace open while browsing the cohort.
+      The list shows thesis topics under student names when available. Switch between list, phase, and Gantt views and keep the selected student workspace open while browsing the cohort.
     </td>
     <td>
       <strong>Gantt workload view</strong><br />

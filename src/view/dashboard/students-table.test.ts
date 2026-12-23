@@ -34,6 +34,22 @@ const DEFAULT_FILTERS: DashboardFilters = {
 };
 
 describe("students table", () => {
+  it("shows the thesis topic in both desktop and mobile student summaries when available", () => {
+    const html = renderStudentsTable(
+      [buildStudent({ thesisTopic: "AI & Design" }), buildStudent({ id: 2, thesisTopic: null })],
+      null,
+      DEFAULT_FILTERS,
+      getDefaultDashboardLanes(),
+      "",
+      "",
+      "",
+      "",
+    );
+
+    expect(html.match(/>AI &amp; Design<\/span>/g)).toHaveLength(2);
+    expect(html).not.toContain(">null</span>");
+  });
+
   it("distinguishes near meetings from later scheduled meetings", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-06T12:00:00.000Z"));
