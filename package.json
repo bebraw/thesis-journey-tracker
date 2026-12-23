@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "24.21.0",
+    "node": "26.15.1",
     "npm": ">=11.16.0 <12"
   },
   "allowScripts": {
@@ -53,25 +53,22 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1",
-    "@tailwindcss/cli": "4.3.3",
-    "chrome-launcher": "1.2.2",
-    "lighthouse": "13.6.0",
-    "prettier": "3.9.9",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/cli": "4.3.5",
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.8.0",
+    "prettier": "3.10.3",
     "run-local-ci": "0.18.1",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-7": "npm:typescript@7.0.2",
-    "vitest": "4.1.12",
+    "typescript-7": "npm:typescript@7.1.2",
+    "vitest": "5.1.2",
     "wrangler": "4.177.0"
   },
   "dependencies": {
     "htmlisp": "0.90.0"
   },
   "overrides": {
-    "@tailwindcss/cli": {
-      "@parcel/watcher": "2.6.0"
-    },
     "run-local-ci": {
       "minimatch": "11.0.22",
       "dtu-github-actions": {
@@ -79,23 +76,19 @@
       }
     }
   },
-  "packageManager": "npm@11.21.0",
+  "packageManager": "npm@11.21.3",
   "vibeTemplate": {
     "source": "https://github.com/bebraw/vibe-template",
-    "baseline": "4428c4351b98769c4ba839d55bc32672ffe02c8b",
+    "baseline": "fba6dbbfd5898a3c476d35dbe013079a95991c68",
     "updates": [
       "2026-07-08-typescript-7-typecheck",
       "2026-07-13-agent-ci-progress-events",
       "2026-08-17-dependency-toolchain-refresh",
-      "2026-10-02-scope-agent-guidance"
-    ],
-    "partialUpdates": [
-      {
-        "id": "2026-10-02-dependency-refresh",
-        "remaining": [
-          "Playwright 1.63.0 and its matching CI image: Chromium 153 trace screenshots crash on Linux ARM64."
-        ]
-      }
+      "2026-10-02-scope-agent-guidance",
+      "2026-11-06-safer-starter-guardrails",
+      "2026-11-25-dependency-refresh",
+      "2026-12-14-dependency-refresh",
+      "2026-12-21-typescript-stryker"
     ]
   }
 }

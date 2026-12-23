@@ -239,6 +239,12 @@ async function runAudit({ mode, cookieHeader, chromePath }) {
     await writeFile(resolve(REPORT_DIR, `${mode.id}.html`), htmlReport, "utf8");
     await writeFile(resolve(REPORT_DIR, `${mode.id}.json`), jsonReport, "utf8");
 
+    const { audits } = runnerResult.lhr;
+    const frames = audits["screenshot-thumbnails"]?.details?.items;
+    if (!frames?.some((frame) => frame.data) || !audits["final-screenshot"]?.details?.data) {
+      throw new Error(`Lighthouse ${mode.id} is missing filmstrip frames or the final screenshot.`);
+    }
+
     return summarizeMode(mode.id, runnerResult.lhr);
   } finally {
     await chrome.kill();

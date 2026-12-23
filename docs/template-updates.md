@@ -1,6 +1,6 @@
 # Template Maintenance
 
-The maintenance source is [bebraw/vibe-template](https://github.com/bebraw/vibe-template), recorded in `package.json` under `vibeTemplate`. The current source baseline is `4428c4351b98769c4ba839d55bc32672ffe02c8b`, verified against remote `main` on 2026-10-02.
+The maintenance source is [bebraw/vibe-template](https://github.com/bebraw/vibe-template), recorded in `package.json` under `vibeTemplate`. The current source baseline is `fba6dbbfd5898a3c476d35dbe013079a95991c68`, verified against remote `main` on 2026-12-23.
 
 ## Applied Updates
 
@@ -15,13 +15,17 @@ The selected patches failed `git apply --check` against this app's paths and cus
 
 Before this sync, Node 24/npm 11, install-step prewarming, and isolated Agent CI job caches were already present. This is inferred from the package pins, CI workflow, and local runner wrapper; there was no previous update record. Earlier version matrices are superseded by the current pins.
 
-## Partial Dependency Refresh
+## December 2026 Sync
 
-`2026-10-02-dependency-refresh` is recorded under `vibeTemplate.partialUpdates`: Node 24.21.0, npm 11.21.0, and the existing development tools use the current template pins, while Playwright remains at the preceding template baseline, `1.62.1`, with its matching digest-pinned CI image. The remaining gap is adopting Playwright `1.63.0` once its bundled Chromium passes the full audit on Linux ARM64.
+- `2026-11-06-safer-starter-guardrails`: ignore `.env*` and `.dev.vars*` except the two tracked examples and browser test fixture. This project has no hook installer.
+- `2026-11-25-dependency-refresh` and `2026-12-14-dependency-refresh`: align npm 11.21.3, Vitest 5, Prettier, Tailwind, Playwright and Lighthouse. Use upstream checkout and setup-node pins with digest-pinned images. This project uses Node 26.15.1 LTS and Wrangler 4.177.0, both newer than the template pins.
+- `2026-12-21-typescript-stryker`: use TypeScript 7.1.2 for typechecking and retain TypeScript 6 for compiler API consumers. This project does not use Stryker.
 
-On this macOS ARM64 machine's Local CI container, Playwright 1.63.0's Chromium 153.0.8010.12 crashes its GPU process when trace screenshots are enabled. Ordinary browser tests pass, but Lighthouse loses its Chrome session. The same failure reproduces on a public page without the application or Lighthouse. Removing the screenshot trace category lets the reproduction finish; that is diagnostic evidence, not an acceptable audit workaround because the full performance gate needs those screenshots. The prior Playwright 1.62.1 browser, Chromium 151.0.7922.34, completes a full Lighthouse 13.5.0 public-page audit with a performance score of 100.
+## Browser Verification
 
-Run this with Playwright 1.63.0 in its Linux ARM64 image to reproduce the upstream gap:
+Playwright 1.66.0 supersedes the deferred October browser update. Both Chromium 160 executables captured trace screenshots in the matching Linux ARM64 image. Keep the screenshot category enabled: Chromium 153 previously crashed during tracing even when ordinary browser tests passed. The mobile and desktop Lighthouse checks require filmstrip frames and a final screenshot.
+
+To isolate a browser crash from application behavior, run this in the matching Playwright image:
 
 ```js
 import { chromium } from "@playwright/test";
@@ -42,9 +46,9 @@ try {
 }
 ```
 
-The boilerplate shares the affected versions and launcher setup. Its follow-up should verify trace screenshots and the full Lighthouse gate on Linux ARM64 before distributing that browser refresh; the reproduction above provides a focused regression check.
-
 ## Skipped Updates
+
+- Keep Local CI as the required full gate. The existing scoped dependency overrides pass the full audit, so the app does not vendor a DTU fork. Upstream's optional replay workflow, path classification, ADR tooling, and skill-specific changes do not apply here.
 
 - Optional capability kits, mutation testing, Fallow diagnostics, lint/coverage gates, affected-file hooks, architecture scaffolding, and additional agent skills are not adopted by this app.
 - Room State, Workers AI, browser static-assets composition, capability verification, and their follow-up fixes apply to capabilities absent here.

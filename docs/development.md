@@ -47,7 +47,7 @@ This uses Wrangler's local platform proxy and applies the checked-in migrations 
 
 TypeScript 7 runs the type check; the canonical `typescript` package remains the TypeScript 6 compatibility build for tools that import its compiler API.
 
-Wrangler is pinned to `4.177.0`. The Tailwind CLI's Parcel watcher is overridden to `2.6.0`, which replaces its vulnerable Micromatch/Braces dependency. Keep that override until Tailwind updates its own pinned watcher; recheck the full dependency audit and browser workflow when changing either toolchain.
+Wrangler is pinned to `4.177.0`. Tailwind CLI `4.3.5` pins Parcel watcher `2.6.0` directly. Recheck the full dependency audit and browser workflow when changing either toolchain.
 
 ## Local CI
 
@@ -75,8 +75,7 @@ npm run lighthouse
 ```
 
 Reports are written to `reports/lighthouse/`. The audit enforces a minimum performance score of `90` for both mobile and desktop runs.
-Lighthouse is pinned to `13.6.0`. Verify both the full dependency audit and the mobile/desktop performance runs when updating it.
-Playwright remains at `1.62.1` with its matching CI image while the newer bundled Chromium's Linux ARM64 trace-screenshot crash is unresolved. See [template-updates.md](./template-updates.md#partial-dependency-refresh) for the isolated reproduction and remaining template sync gap.
+Lighthouse `13.8.0` runs against Playwright `1.66.0` Chromium. Each mobile and desktop report must include filmstrip frames and a final screenshot. When upgrading, align the Playwright package and CI image and verify both audits on Linux ARM64. See [template maintenance](./template-updates.md#browser-verification).
 
 Dependency installation uses npm's strict lifecycle-script allowlist. Only the exact reviewed `esbuild` and `workerd` versions may run install scripts; optional accelerators, postinstall notices, and native build or binary-check fallbacks that the verified workflows do not require are explicitly denied. If an update introduces a new lifecycle script, `npm ci` fails before running it. Start a lockfile update with `npm install --ignore-scripts`, inspect the new package and script, then change `allowScripts` deliberately and rerun a clean install, the Docker build, and local CI. Do not bypass the policy to make an update pass.
 
